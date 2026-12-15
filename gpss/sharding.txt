@@ -1,0 +1,40 @@
+* Two independent four-shard systems, identical input in microseconds.
+* Three lines per request: arrival, tenant key, service duration.
+        GENERATE ,,,1
+        OPEN ("requests.txt"),1
+        OPEN ("events.txt"),2
+        READ 10,1
+        ASSIGN 11,(Value(P10))
+        SAVEVALUE LeftJobs,(2#P11)
+NextJob READ 1,1
+        READ 2,1
+        READ 3,1
+        ASSIGN 4,(Value(P1))
+        ASSIGN 5,(Value(P2))
+        ASSIGN 6,(Value(P3))
+        ADVANCE (P4-AC1)
+        SAVEVALUE SeqNum+,1
+        ASSIGN 7,X$SeqNum
+        SPLIT 1,Request
+        LOOP 11,NextJob
+        CLOSE 10,1
+        TERMINATE
+Request ADVANCE 1000
+        SPLIT 1,ByRange
+        ASSIGN 8,(1+(P5@4))
+        TRANSFER ,JoinQ
+ByRange ASSIGN 8,(5+INT(P5/250))
+JoinQ   QUEUE P8
+        SEIZE P8
+        DEPART P8
+        ADVANCE P6
+        RELEASE P8
+        WRITE (String(P7)),2
+        WRITE (String(P8)),2
+        WRITE (String(AC1)),2
+        SAVEVALUE LeftJobs-,1
+        TEST E X$LeftJobs,0,Finish
+        CLOSE 10,2
+        TERMINATE 1
+Finish  TERMINATE
+        START 1

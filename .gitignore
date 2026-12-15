@@ -1,0 +1,6 @@
+__pycache__/
+run_hot/
+run_uniform/
+gpss/events.txt
+*.sim
+~$*

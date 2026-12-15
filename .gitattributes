@@ -1,0 +1,5 @@
+*.gps binary
+*.docx binary
+*.pdf binary
+gpss/*.txt -text
+*.csv -text

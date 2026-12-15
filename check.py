@@ -1,9 +1,46 @@
 import csv
+import statistics
 import unittest
-from model import OUT, simulate
+from model import OUT, simulate, CONFIGS, RATES
+from verify_gpss import PROFILES, ROOT, verify
 
 
 class Checks(unittest.TestCase):
+    def test_invalid(self):
+        for stream in ([], [(0, -1, 1)], [(0, 0, -1)], [(2, 1, 1), (1, 2, 1)]):
+            with self.assertRaises(ValueError):
+                simulate(stream, "single", 0, 5)
+        with self.assertRaises(ValueError):
+            simulate([(0, 0, 1)], "pool", 1, 1)
+
+    def test_summary(self):
+        with (OUT / "runs.csv").open() as f:
+            runs = list(csv.DictReader(f))
+        with (OUT / "summary.csv").open() as f:
+            summary = list(csv.DictReader(f))
+        expected = {(str(h), str(rate), mode) for h in (0, 1) for rate in RATES
+                    for mode in (("range", "hash", "pool") if h else CONFIGS)}
+        self.assertEqual(len(summary), len(expected))
+        for row in summary:
+            identity = ("hot", "rate", "mode")
+            expected.remove(tuple(row[k] for k in identity))
+            group = [r for r in runs if all(row[k] == r[k] for k in identity)]
+            self.assertEqual(sorted(int(r["seed"]) for r in group), list(range(100,110)))
+            for key in group[0]:
+                if key in (*identity, "seed") or not group[0][key]:
+                    continue
+                sample = [float(r[key]) for r in group]
+                self.assertAlmostEqual(float(row[key]), statistics.mean(sample), places=7)
+                self.assertAlmostEqual(float(row[key+"_sd"]), statistics.stdev(sample), places=7)
+
+    def test_gpss(self):
+        with (ROOT / "comparison.csv").open() as f:
+            saved = list(csv.DictReader(f))
+        actual = [{k: str(v) for k, v in row.items()} for p in PROFILES
+                  for row in verify(p, ROOT / (p+".txt"))]
+        self.assertEqual(actual, saved)
+        self.assertEqual(sum(int(row["matched"]) for row in saved), 173396)
+
     def test_routes(self):
         keys = [0, 249, 250, 499, 500, 749, 750, 999, 250]
         for mode, expected in [("range", [0, 0, 1, 1, 2, 2, 3, 3, 1]),

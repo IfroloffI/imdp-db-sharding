@@ -23,6 +23,8 @@ def generate(rate, hot, seed):
 
 
 def simulate(stream, mode, warm=WARM, stop=STOP, delay=DELAY, trace=None):
+    if not (0 <= warm < stop and delay >= 0):
+        raise ValueError("Expected 0 <= warm < stop and a non-negative delay")
     n, workers = CONFIGS[mode]
     # Календарь хранит ближайшее освобождение каждого обработчика.
     free = [[0.] * workers for _ in range(n)]
@@ -31,7 +33,9 @@ def simulate(stream, mode, warm=WARM, stop=STOP, delay=DELAY, trace=None):
     done = pending = before = total = 0
     previous = 0.
     for t, key, duration in stream:
-        assert previous <= t < stop and duration >= 0 and 0 <= key < 1000
+        if not (previous <= t < stop and 0 <= duration < math.inf
+                and isinstance(key, int) and 0 <= key < 1000):
+            raise ValueError(f"Invalid or unordered request {(t, key, duration)}")
         previous = t
         total += 1
         j = key * n // 1000 if mode == "range" else key % n
@@ -53,6 +57,8 @@ def simulate(stream, mode, warm=WARM, stop=STOP, delay=DELAY, trace=None):
     window = stop - warm
     loads = [v / window / workers for v in busy]
     assert all(0 <= u <= 1 + 1e-9 for u in loads)
+    if not times:
+        raise ValueError("The measurement window has no arrivals")
     times.sort()
     return dict(mean_ms=st.fmean(times), p95_ms=times[math.ceil(.95*len(times))-1],
                 throughput=done/window, queue=sum(queue)/window, pending=pending,
